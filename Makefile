@@ -53,22 +53,14 @@
 #				                   Y8b d88P                                              
 #				                    "Y88P"
 #######################################################################################################
-#
-#
-#
-#
-#
-#
-#
-#######################################################################################################
-
 # Project team: Sepvio
 # Author: Mohamed Hafez AbdelAal
 # Author contact: Embedded Software & ROS Engineer
-#					[Description]
+#	[Description]
 # This Makefile builds the C++ sources in src/ with g++ using C++17 and
 # outputs the executable to bin/app. Run `make run` to build and launch it.
 # `clean` is declared phony, but no clean recipe is currently defined.
+#######################################################################################################
 
 CXX 		:= g++
 CXXFLAGS 	:= -std=c++17 -Wall -Wextra
