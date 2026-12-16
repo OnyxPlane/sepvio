@@ -13,36 +13,55 @@
 /////////////// utils namespace functions ///////////////////
 using namespace sepvio;
 
-// Check whether the CSV file exists and its parent folder is created
-bool utils::isFileExists(const string& file){
+// Check whether the path has a .csv extension and its parent folder (if any) exists
+bool utils::isValidPath(const string& file){
     std::filesystem::path filePath(file);
     if(filePath.extension() != CSV_EXTEN)
         return false;
 
     std::filesystem::path parent = filePath.parent_path();
-    if(!parent.empty() && !std::filesystem::is_directory(parent))
-        return false;
-    return std::filesystem::exists(filePath);
+    return parent.empty() || std::filesystem::is_directory(parent);
 }
 
-// Check whether the target position is not within the maximum dimensions
+// Check whether the CSV file exists and its path is valid
+bool utils::isFileExists(const string& file){
+    return isValidPath(file) && std::filesystem::exists(file);
+}
+
+// Check whether the target position is within the maximum dimensions -> {size_t first, size_t second}
 bool utils::isInBounds(Position maxDimension, Position target){
     return target.first < maxDimension.first && target.second < maxDimension.second;
 }
 
 // Get the dimensions of the table as a (row, column) position
-Position utils::getDimensions(Table table){
+Position utils::getDimensions(const Table& table){
     return Position(table.size(), table.empty() ? 0 : table[0].size());
+}
+
+// Overwrites the file with the whole table. Returns true on success.
+bool utils::writeTable(const string& file, const Table& table){
+    if(!isValidPath(file)){
+        std::cerr << "[Error]: CSV file has an invalid path: " << file << std::endl;
+        return false;
+    }
+
+    std::ofstream output(file, std::ios::out | std::ios::trunc);
+    if(!output.is_open()){
+        std::cerr << "[Error]: Could not open CSV file for writing: " << file << std::endl;
+        return false;
+    }
+
+    for(const Row& row : table)
+        for(size_t i = 0; i < row.size(); ++i)
+            output << row[i] << (i + 1 < row.size() ? ',' : '\n');
+    return true;
 }
 
 /////////////// sepvio namespace functions ///////////////////
 
 // Creates a CSV file with the specified header row.
 void sepvio::create(const string& file, const Row& header){
-    std::filesystem::path filePath(file);
-    std::filesystem::path parent = filePath.parent_path();
-    if(filePath.extension() != CSV_EXTEN ||
-       (!parent.empty() && !std::filesystem::is_directory(parent))){
+    if(!utils::isValidPath(file)){
         std::cerr << "[Error]: CSV file has an invalid path: " << file << std::endl;
         return;
     }
@@ -56,16 +75,33 @@ void sepvio::create(const string& file, const Row& header){
         output << header[i] << (i + 1 < header.size() ? ',' : '\n');
 }
 
+// Deletes the specified CSV file.
+void sepvio::deleteFile(const string& file){
+    if(!utils::isFileExists(file)){
+        std::cerr << "[Error]: CSV file does not exist or has an invalid path: " << file << std::endl;
+        return;
+    }
+
+    if(!std::filesystem::remove(file))
+        std::cerr << "[Error]: Could not delete CSV file: " << file << std::endl;
+}
+
 
 // Writes a row to a CSV file, optionally appending it instead of overwriting existing content.
 void sepvio::write(const string& file, const Row& row, bool append){
+    if(!utils::isValidPath(file)){
+        std::cerr << "[Error]: CSV file has an invalid path: " << file << std::endl;
+        return;
+    }
+
     std::fstream output(file, append ? std::ios::app | std::ios::out : std::ios::out);
-    if(!utils::isFileExists(file) || !output.is_open())
-        std::cerr << "[Error]: CSV file does not exist or has an invalid path: " << file << std::endl;
-    if(!row.empty()) 
-        for(size_t i = 0; i < row.size(); i++)
-            output << row[i] << (i < row.size() - 1 ? ',' : '\n');
-    output.close();
+    if(!output.is_open()){
+        std::cerr << "[Error]: Could not open CSV file: " << file << std::endl;
+        return;
+    }
+
+    for(size_t i = 0; i < row.size(); i++)
+        output << row[i] << (i + 1 < row.size() ? ',' : '\n');
 }
 
 // Reads a CSV file into a table, splitting fields using the specified delimiter.
@@ -90,7 +126,6 @@ Table sepvio::read(const string& file, char delim){
             }
         table.emplace_back(std::move(row));
     }
-    input.close();
     return table;
 }
 
@@ -128,17 +163,7 @@ void sepvio::deleteRow(const string& file, size_t index){
         return;
 
     table.erase(table.begin() + index);
-    std::fstream output(file, std::ios::out | std::ios::trunc);
-    if(!output.is_open()){
-        std::cerr << "[Error]: CSV file does not exist or has an invalid path: " << file << std::endl;
-        return;
-    }
-
-    for(const Row& row : table){
-        for(size_t i = 0; i < row.size(); ++i)
-            output << row[i] << (i + 1 < row.size() ? ',' : '\n');
-    }
-    output.close();
+    utils::writeTable(file, table);
 }
 
 // Deletes the column at the specified index from a CSV file.
@@ -151,28 +176,15 @@ void sepvio::deleteCol(const string& file, size_t index){
         if(index < row.size())
             row.erase(row.begin() + index);
 
-    std::fstream output(file, std::ios::out | std::ios::trunc);
-    if(!output.is_open()){
-        std::cerr << "[Error]: CSV file does not exist or has an invalid path: " << file << std::endl;
-        return;
-    }
-
-    for(const Row& row : table){
-        for(size_t i = 0; i < row.size(); ++i)
-            output << row[i] << (i + 1 < row.size() ? ',' : '\n');
-    }
-    output.close();
+    utils::writeTable(file, table);
 }
 
 // Retrieves the row at the specified index from a CSV file.
 Row sepvio::getRow(const string& file, size_t index){
     Table table = read(file);
-    if(table.empty() || index >= table.size())
+    if(index >= table.size())
         return {};
-    for (size_t i = 0; i < table.size(); i++)
-        if(index == i)
-            return table[i];
-    return {};
+    return table[index];
 }
 
 // Retrieves the column at the specified index from a CSV file.
@@ -197,18 +209,7 @@ void sepvio::addRow(const string& file, const Row& row, size_t index){
     }
 
     table.insert(table.begin() + index, row);
-
-    std::fstream output(file, std::ios::out | std::ios::trunc);
-    if(!output.is_open()){
-        std::cerr << "[Error]: CSV file does not exist or has an invalid path: " << file << std::endl;
-        return;
-    }
-
-    for(const Row& currentRow : table){
-        for(size_t i = 0; i < currentRow.size(); ++i)
-            output << currentRow[i] << (i + 1 < currentRow.size() ? ',' : '\n');
-    }
-    output.close();
+    utils::writeTable(file, table);
 }
 
 
@@ -227,17 +228,7 @@ void sepvio::addCol(const string& file, const Row& col, size_t index){
     for(size_t i = 0; i < table.size(); ++i)
         table[i].insert(table[i].begin() + index, col[i]);
 
-    std::fstream output(file, std::ios::out | std::ios::trunc);
-    if(!output.is_open()){
-        std::cerr << "[Error]: CSV file does not exist or has an invalid path: " << file << std::endl;
-        return;
-    }
-
-    for(const Row& row : table){
-        for(size_t i = 0; i < row.size(); ++i)
-            output << row[i] << (i + 1 < row.size() ? ',' : '\n');
-    }
-    output.close();
+    utils::writeTable(file, table);
 }
 
 
@@ -250,22 +241,39 @@ void sepvio::swapTable(const string& file1, const string& file2){
         write(file2, A[i], i != 0);
 
     for (size_t i = 0; i < B.size(); i++)
-        write(file1, B[i], i != 0);   
+        write(file1, B[i], i != 0);
 }
 
-// Writes each source row after the first to the destination, overwriting on each write.
+// Appends every row of the source (except its header) to the end of the destination.
+// The column count of each source row must match the destination's; otherwise nothing is written.
 void sepvio::mergeTable(const string& from, const string& to){
-    Table table = read(from);
-    if(table.empty())
+    Table source = read(from);
+    if(source.size() < 2)
         return;
-    for (size_t i = 1; i < table.size(); i++)
-        write(to, table[i]);
+
+    if(utils::isFileExists(to)){
+        Table destination = read(to);
+        if(!destination.empty()){
+            size_t columns = destination[0].size();
+            for(size_t i = 1; i < source.size(); i++)
+                if(source[i].size() != columns){
+                    std::cerr << "[Error]: Column count mismatch between " << from << " and " << to << std::endl;
+                    return;
+                }
+        }
+    }
+
+    for(size_t i = 1; i < source.size(); i++)
+        write(to, source[i]);
 }
 
-// Updates the cell at the specified position in a CSV file.
+// Updates the cell at the specified position `{size_t first, size_t second}` in a CSV file.
 void sepvio::changeCell(const string& file, Position position, const string& value){
     Table table = read(file);
-    if(table.empty() || !utils::isInBounds(utils::getDimensions(table), position))
+    if(table.empty() || !utils::isInBounds(utils::getDimensions(table), position) ||
+       position.second >= table[position.first].size())
         return;
+
     table[position.first][position.second] = value;
+    utils::writeTable(file, table);
 }

@@ -10,11 +10,11 @@
 #include <utility>
 
 namespace sepvio{
-    using std::string;
-    using std::vector;
-    using Row = vector<string>;
-    using Table = vector<Row>;
-    using Position = std::pair<size_t, size_t>;
+    using std::string; ///< Alias for the standard string type.
+    using std::vector; ///< Alias for the standard dynamic array type.
+    using Row = vector<string>; ///< Represents a single row of string values.
+    using Table = vector<Row>; ///< Represents a table as a collection of rows.
+    using Position = std::pair<size_t, size_t>; ///< Identifies a table cell by (size_t row, size_t column) index.
 
     void create(const string& file, const Row& header = {});
     void write(const string& file, const Row& row = {}, bool append = true);
@@ -24,6 +24,7 @@ namespace sepvio{
     Row find(const string& file, const string& value);
     void deleteRow(const string& file, size_t index);
     void deleteCol(const string& file, size_t index);
+    void deleteFile(const string& file);
     Row getRow(const string& file, size_t index);
     Row getCol(const string& file, size_t index);
     void addRow(const string& file, const Row& row, size_t index);
