@@ -73,22 +73,23 @@ SRCS		:= $(wildcard src/*.cpp)
 build: $(EXEC)
 
 $(EXEC): $(SRCS) $(HDRS)
-	@if [ ! -d bin ]; then mkdir -p bin; fi
+	@mkdir -p $(dir $@)
 	@$(CXX) $(CXXFLAGS) $(SRCS) -o $@
 
-run: $(EXEC)
-	@if [ -f $(EXEC) ]; then \
-		@$(EXEC); \
+run:
+	@if [ -x $(EXEC) ]; then \
+		$(EXEC); \
 	else \
-		@echo "Executable $(EXEC) was not created"; \
+		echo "Executable $(EXEC) not found. Run 'make build' first."; \
+		exit 1; \
 	fi
 
 clean:
-	@rm -rf bin/*
+	@rm -rf bin
 
 help:
 	@echo "Available targets:"
 	@echo "  build  - Build the executable file"
-	@echo "  run    - Build and run the executable"
+	@echo "  run    - Run the executable (build it first with 'make build')"
 	@echo "  clean  - Remove the built executable"
 	@echo "  help   - Show this help message"
