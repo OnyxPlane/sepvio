@@ -1,3 +1,4 @@
+![Sepvio|700](./Images/logo-for-dark-background.png)
 # sepvio
 
 A lightweight C++17 library for reading, writing, and manipulating CSV-style tables.
